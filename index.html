@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peta Kontrakan — Area RSWN &amp; Unimus, Semarang</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --ink:#1d2733;         /* teks utama */
+    --paper:#f6f4ef;       /* latar sidebar */
+    --line:#dcd7cc;
+    --hijau:#1f7a4d;       /* dalam budget */
+    --kuning:#b07a1a;      /* sedikit di atas budget */
+    --merah:#a8402f;       /* di atas budget */
+    --abu:#7a828c;         /* tersewa */
+    --aksen:#14507a;       /* landmark biru laut */
+    --pribadi:#6b3fa0;     /* titik pribadi ungu */
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    color:var(--ink);background:var(--paper);
+    display:flex;flex-direction:column;
+  }
+  header{
+    padding:14px 20px 12px;border-bottom:2px solid var(--ink);
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;background:var(--paper);
+  }
+  header h1{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:1.25rem;font-weight:700;letter-spacing:.2px;
+  }
+  header .sub{font-size:.8rem;color:#5b6470}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-left:auto;font-size:.72rem;align-items:center}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1.5px solid rgba(0,0,0,.25)}
+  .layout{flex:1;display:flex;min-height:0}
+  #map{flex:1;min-height:320px}
+  aside{
+    width:340px;max-width:45vw;overflow-y:auto;border-left:2px solid var(--ink);
+    background:var(--paper);padding:12px;
+  }
+  aside h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.12em;color:#5b6470;margin:4px 2px 10px}
+  .aside-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .btn{
+    font-family:inherit;font-size:.75rem;font-weight:600;color:var(--ink);
+    background:#fff;border:1.5px solid var(--line);border-radius:16px;
+    padding:5px 12px;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--ink)}
+  .btn.utama{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn.bahaya:hover{border-color:var(--merah);color:var(--merah)}
+  .card{
+    border:1px solid var(--line);border-left:4px solid var(--hijau);
+    background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:10px;cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;position:relative;
+  }
+  .card:hover,.card:focus-visible{transform:translateX(-2px);box-shadow:0 2px 10px rgba(29,39,51,.12);outline:none}
+  .card.aktif{box-shadow:0 0 0 2px var(--ink) inset}
+  .card .harga{font-family:Georgia,serif;font-size:1.05rem;font-weight:700;padding-right:56px}
+  .card .nama{font-size:.85rem;font-weight:600;margin:2px 0}
+  .card .spek{font-size:.75rem;color:#5b6470;line-height:1.45}
+  .card.k-kuning{border-left-color:var(--kuning)}
+  .card.k-merah{border-left-color:var(--merah)}
+  .card.k-abu{border-left-color:var(--abu);opacity:.75}
+  .card-acts{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+  .mini-btn{
+    font-size:.72rem;line-height:1;background:var(--paper);border:1px solid var(--line);
+    border-radius:6px;padding:4px 6px;cursor:pointer;
+  }
+  .mini-btn:hover{border-color:var(--ink)}
+  .lm-row{
+    display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:.78rem;
+  }
+  .lm-row .lm-nama{flex:1;font-weight:600;cursor:pointer}
+  .lm-row .lm-nama:hover{text-decoration:underline}
+  .lm-row .tag{
+    font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+    background:var(--aksen);color:#fff;border-radius:8px;padding:2px 7px;white-space:nowrap;
+  }
+  .lm-row.jenis-pribadi .tag{background:var(--pribadi)}
+  .badge-marker{
+    background:#fff;border:2px solid var(--hijau);color:var(--ink);
+    border-radius:14px;padding:2px 8px;font-size:.72rem;font-weight:700;
+    white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3);
+    font-family:'Segoe UI',system-ui,sans-serif;
+  }
+  .badge-marker.k-kuning{border-color:var(--kuning)}
+  .badge-marker.k-merah{border-color:var(--merah)}
+  .badge-marker.k-abu{border-color:var(--abu);color:var(--abu);text-decoration:line-through}
+  .landmark-marker{
+    background:var(--aksen);color:#fff;border-radius:6px;padding:3px 7px;
+    font-size:.7rem;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);
+  }
+  .pribadi-marker{
+    background:var(--pribadi);color:#fff;border-radius:14px;padding:3px 9px;
+    font-size:.72rem;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);
+    border:2px solid #fff;
+  }
+  .rute-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);
+  }
+  .rute-label{font-size:.75rem;font-weight:600;color:#5b6470}
+  .rute-btn{
+    font-family:inherit;font-size:.75rem;font-weight:600;color:var(--ink);
+    background:var(--paper);border:1.5px solid var(--line);border-radius:16px;
+    padding:4px 12px;cursor:pointer;
+  }
+  .rute-btn:hover{border-color:var(--ink)}
+  .rute-btn.aktif{background:var(--pribadi);border-color:var(--pribadi);color:#fff}
+  .rute-btn[data-dest=""].aktif{background:var(--ink);border-color:var(--ink)}
+  .rute-status{font-size:.72rem;color:#5b6470;font-style:italic}
+  .card .rute-info{
+    font-size:.74rem;font-weight:600;color:var(--pribadi);margin-top:5px;
+    border-top:1px dashed var(--line);padding-top:5px;
+  }
+  .card .rute-info:empty{display:none}
+  .leaflet-popup-content{font-family:'Segoe UI',system-ui,sans-serif;font-size:.8rem;line-height:1.5;margin:12px 14px}
+  .leaflet-popup-content b.pj{font-family:Georgia,serif;font-size:1rem}
+  .leaflet-popup-content a{color:var(--aksen);font-weight:600}
+  footer{
+    padding:8px 20px;font-size:.7rem;color:#5b6470;border-top:1px solid var(--line);background:var(--paper);
+  }
+  /* ===== Modal form ===== */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(29,39,51,.55);
+    display:flex;align-items:center;justify-content:center;z-index:2000;padding:16px;
+  }
+  .modal-bg[hidden]{display:none}
+  .modal{
+    background:#fff;border-radius:10px;padding:18px 20px;width:min(500px,94vw);
+    max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.35);
+  }
+  .modal h3{font-family:Georgia,serif;font-size:1.05rem;margin-bottom:12px}
+  .f-row{margin-bottom:10px}
+  .f-row label{display:block;font-size:.72rem;font-weight:600;color:#5b6470;margin-bottom:3px}
+  .f-row input[type=text],.f-row input[type=number],.f-row input[type=url],.f-row textarea,.f-row select{
+    width:100%;font-family:inherit;font-size:.82rem;color:var(--ink);
+    border:1.5px solid var(--line);border-radius:6px;padding:7px 9px;background:var(--paper);
+  }
+  .f-row textarea{resize:vertical;min-height:52px}
+  .f-row input:focus,.f-row textarea:focus,.f-row select:focus{outline:none;border-color:var(--aksen)}
+  .f-dua{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .f-cek{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:600;cursor:pointer}
+  .f-cek input{width:15px;height:15px}
+  .modal-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  .pick-banner{
+    position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:1500;
+    background:var(--ink);color:#fff;font-size:.8rem;font-weight:600;
+    border-radius:20px;padding:8px 18px;box-shadow:0 3px 14px rgba(0,0,0,.4);
+  }
+  .pick-banner[hidden]{display:none}
+  @media (max-width:760px){
+    .layout{flex-direction:column}
+    aside{width:100%;max-width:none;border-left:none;border-top:2px solid var(--ink);max-height:42vh}
+    .legend{margin-left:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card{transition:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Peta Kontrakan Tahunan · RSWN &amp; Unimus</h1>
+  <span class="sub">Kedungmundu – Sendangmulyo – Sambiroto · data tersimpan lokal di browser</span>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--hijau)"></i> ≤ Rp 22 jt (budget)</span>
+    <span><i class="dot" style="background:var(--kuning)"></i> 23–30 jt</span>
+    <span><i class="dot" style="background:var(--merah)"></i> &gt; 30 jt</span>
+    <span><i class="dot" style="background:var(--abu)"></i> tersewa</span>
+    <span><i class="dot" style="background:var(--aksen)"></i> landmark</span>
+    <span><i class="dot" style="background:var(--pribadi)"></i> titik pribadi</span>
+  </div>
+</header>
+
+<div class="layout">
+  <div style="display:flex;flex-direction:column;flex:1;min-width:0">
+    <div class="rute-bar">
+      <span class="rute-label">🚗 Rute &amp; jarak ke:</span>
+      <span id="rute-btns" style="display:contents"></span>
+      <span id="rute-status" class="rute-status"></span>
+    </div>
+    <div id="map" role="application" aria-label="Peta lokasi kontrakan"></div>
+  </div>
+  <aside>
+    <div class="aside-tools">
+      <button class="btn utama" id="btn-tambah-listing">+ Listing</button>
+      <button class="btn utama" id="btn-tambah-lm">+ Landmark</button>
+      <button class="btn bahaya" id="btn-reset" title="Kembalikan ke data bawaan">↺ Reset</button>
+    </div>
+    <h2 id="judul-daftar">Listing</h2>
+    <div id="daftar"></div>
+    <h2>Landmark &amp; patokan jarak</h2>
+    <div id="daftar-lm"></div>
+  </aside>
+</div>
+
+<footer>
+  Koordinat bersifat perkiraan — posisi persis rumah hanya diberikan pemilik saat survei.
+  Rute &amp; waktu tempuh dihitung via OSRM (OpenStreetMap, mode mobil, tanpa data macet real-time).
+  Semua perubahan listing &amp; landmark tersimpan otomatis di localStorage browser ini.
+</footer>
+
+<!-- ===== Modal Listing ===== -->
+<div class="modal-bg" id="modal-listing" hidden>
+  <form class="modal" id="form-listing">
+    <h3 id="judul-form-listing">Tambah Listing</h3>
+    <div class="f-row"><label>Nama / judul listing *</label><input type="text" name="nama" required></div>
+    <div class="f-dua">
+      <div class="f-row"><label>Harga (juta/tahun) *</label><input type="number" name="harga" step="0.5" min="0" required></div>
+      <div class="f-row"><label>Teks harga (opsional)</label><input type="text" name="hargaTxt" placeholder="mis. Rp 25 jt/th nego"></div>
+    </div>
+    <div class="f-row"><label class="f-cek"><input type="checkbox" name="tersewa"> Sudah tersewa (abu-abu)</label></div>
+    <div class="f-dua">
+      <div class="f-row"><label>Latitude *</label><input type="number" name="lat" step="any" required></div>
+      <div class="f-row"><label>Longitude *</label><input type="number" name="lng" step="any" required></div>
+    </div>
+    <div class="f-row"><button type="button" class="btn" data-pick>📍 Pilih titik di peta</button></div>
+    <div class="f-row"><label>Spesifikasi</label><textarea name="spek" placeholder="LT/LB · KT · KM · listrik · dll"></textarea></div>
+    <div class="f-row"><label>Catatan lokasi / jarak</label><input type="text" name="jarak" placeholder="mis. dekat Pasar Sendangmulyo"></div>
+    <div class="f-row"><label>Kontak</label><input type="text" name="kontak" placeholder="mis. Pemilik (WA via listing)"></div>
+    <div class="f-dua">
+      <div class="f-row"><label>Link sumber</label><input type="url" name="src" placeholder="https://…"></div>
+      <div class="f-row"><label>Nama sumber</label><input type="text" name="srcNama" placeholder="mis. 99.co"></div>
+    </div>
+    <div class="modal-acts">
+      <button type="button" class="btn" data-batal>Batal</button>
+      <button type="submit" class="btn utama">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<!-- ===== Modal Landmark ===== -->
+<div class="modal-bg" id="modal-lm" hidden>
+  <form class="modal" id="form-lm">
+    <h3 id="judul-form-lm">Tambah Landmark</h3>
+    <div class="f-row"><label>Nama (boleh pakai emoji) *</label><input type="text" name="nama" required placeholder="mis. 🏥 RSUD Wongsonegoro"></div>
+    <div class="f-dua">
+      <div class="f-row"><label>Latitude *</label><input type="number" name="lat" step="any" required></div>
+      <div class="f-row"><label>Longitude *</label><input type="number" name="lng" step="any" required></div>
+    </div>
+    <div class="f-row"><button type="button" class="btn" data-pick>📍 Pilih titik di peta</button></div>
+    <div class="f-row"><label>Keterangan</label><input type="text" name="ket" placeholder="alamat / catatan singkat"></div>
+    <div class="f-row"><label>Link Google Maps (opsional)</label><input type="url" name="gmaps" placeholder="https://maps.app.goo.gl/…"></div>
+    <div class="f-row"><label>Jenis marker</label>
+      <select name="jenis">
+        <option value="landmark">Landmark (biru)</option>
+        <option value="pribadi">Titik pribadi (ungu)</option>
+      </select>
+    </div>
+    <div class="f-row"><label class="f-cek"><input type="checkbox" name="patokan" checked> Jadikan patokan jarak (muncul di bar rute)</label></div>
+    <div class="modal-acts">
+      <button type="button" class="btn" data-batal>Batal</button>
+      <button type="submit" class="btn utama">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<div class="pick-banner" id="pick-banner" hidden>📍 Klik lokasi di peta… <button class="btn" id="pick-batal" style="margin-left:8px">Batal</button></div>
+
+<script>
+/* ================= DATA AWAL (SEED) ================= */
+const SEED_LISTINGS = [
+  {id:1, nama:"Rumah Kedungmundu (dekat UNKAHA)", harga:18, hargaTxt:"Rp 18 jt/th",
+   lat:-7.0195, lng:110.4525, tersewa:false,
+   spek:"LT 90 / LB 90 · 2 KT · 1 KM · unfurnished",
+   jarak:"0,2 km UNKAHA · 1,1 km RS Unimus · 1,0 km Primaya",
+   kontak:"Agen Blessing B.I.G Property (WA via listing)",
+   src:"https://www.99.co/id/sewa/rumah/semarang/harga-dibawah-20-juta", srcNama:"99.co"},
+  {id:2, nama:"Rumah Klipang, Sendangmulyo", harga:15, hargaTxt:"Rp 15 jt/th (nego)",
+   lat:-7.0405, lng:110.4830, tersewa:false,
+   spek:"LT 100 · 4 KT · unfurnished",
+   jarak:"Dekat Pasar Sendangmulyo & SMP 42 Semarang",
+   kontak:"Pemilik (WA via listing)",
+   src:"https://rumah.mitula.co.id/rumah/disewakan-sendangmulyo-semarang", srcNama:"Mitula"},
+  {id:3, nama:"Bangunan baru dekat Pasar Sendangmulyo", harga:25, hargaTxt:"Rp 25 jt/th nett",
+   lat:-7.0345, lng:110.4775, tersewa:false,
+   spek:"LT 84 full bangunan 1,5 lt · KT 2+1 · KM 1+1 · carport · PDAM · 1300 W · tandon",
+   jarak:"± 3,3 km RSD Wongsonegoro · dekat Unimus",
+   kontak:"Mas Timo (WA via listing) · tidak terima sewa bulanan",
+   src:"https://www.99.co/id/sewa/rumah/area-semarang/sendangmulyo/tahunan", srcNama:"99.co"},
+  {id:4, nama:"Rumah Klipang Sendangmulyo", harga:26, hargaTxt:"± Rp 26 jt/th",
+   lat:-7.0390, lng:110.4855, tersewa:false,
+   spek:"LT 88 full bangunan · 3 KT · 2 KM · garasi luas · kusen jati · lantai granit",
+   jarak:"Dekat RS Wongsonegoro Ketileng & kuliner Klipang · jalan 2 mobil",
+   kontak:"Pemilik (WA via listing)",
+   src:"https://rumah.mitula.co.id/rumah/disewakan-sendangmulyo-semarang", srcNama:"Mitula / Trovit"},
+  {id:5, nama:"Klipang Regency, Sendangmulyo", harga:27, hargaTxt:"Rp 27 jt/th",
+   lat:-7.0430, lng:110.4880, tersewa:false,
+   spek:"LT 185 / LB 150 · 4 KT · 2 KM · carport · PDAM · 1300 W · unfurnished",
+   jarak:"Cluster security 24 jam · dekat RSU Wongsonegoro & Unimus",
+   kontak:"Pemilik (WA via listing)",
+   src:"https://www.99.co/id/sewa/rumah/area-semarang/sendangmulyo/tahunan", srcNama:"99.co"},
+  {id:6, nama:"Kampoeng Semawis, Kedungmundu", harga:30, hargaTxt:"Rp 30 jt/th",
+   lat:-7.0290, lng:110.4560, tersewa:false,
+   spek:"LT 90 / LB 90 · 1 lantai · 3 KT · 2 KM · carport · PDAM · 1300 W · semi-furnished (1 AC)",
+   jarak:"Dekat Unimus & SMAN 15 · CCTV warga · bebas banjir",
+   kontak:"Pemilik (WA via listing)",
+   src:"https://www.99.co/id/sewa/rumah/area-semarang/kedungmundu", srcNama:"99.co"},
+  {id:7, nama:"Perum Grandia Premium (2 lantai)", harga:35, hargaTxt:"Rp 35 jt/th",
+   lat:-7.0380, lng:110.4760, tersewa:false,
+   spek:"LT 72 / LB 65 · 2 lantai · 3 KT · 1 KM · 2200 W · artetis · canopy · one gate",
+   jarak:"Area Sendangmulyo",
+   kontak:"Pemilik (WA via listing)",
+   src:"https://rumah.mitula.co.id/rumah/disewakan-sendangmulyo-semarang", srcNama:"Mitula"},
+  {id:8, nama:"Jl. Fatmawati, Tegal Kangkung X", harga:21, hargaTxt:"Rp 21 jt/th — TERSEWA",
+   lat:-7.0135, lng:110.4640, tersewa:true,
+   spek:"LT 70 / LB 40 · 2 KT · 1 KM · semi-furnished",
+   jarak:"Benchmark harga area Fatmawati",
+   kontak:"Ismail (pemilik) · sudah tersewa",
+   src:"https://www.pinhome.id/disewa/rumah-sekunder/unit/disewakan-rumah-di-jl-fatmawati-tegal-kangkung-x", srcNama:"Pinhome"}
+];
+
+const SEED_LANDMARKS = [
+  {id:"lm-rswn",   nama:"🏥 RSUD K.R.M.T Wongsonegoro", lat:-7.0219, lng:110.4700,
+   ket:"Ketileng, Sambiroto", gmaps:"", jenis:"landmark", patokan:true},
+  {id:"lm-unimus", nama:"🎓 Unimus Kedungmundu", lat:-7.0255, lng:110.4575,
+   ket:"Kampus utama Unimus", gmaps:"", jenis:"landmark", patokan:true},
+  {id:"firsta",  nama:"🏠 Rumah Firsta", lat:-7.093647, lng:110.408048,
+   ket:"Jl. Mengger Sari, Pudakpayung, Banyumanik",
+   gmaps:"https://maps.app.goo.gl/dnNw87DWw3awyuBaA", jenis:"pribadi", patokan:true},
+  {id:"talitha", nama:"💜 Rumah Talitha", lat:-7.073818, lng:110.441266,
+   ket:"Area Banyumanik (pin: sekitar Nasi Pecel Madiun Bu Wuri)",
+   gmaps:"https://maps.app.goo.gl/rWNait9X7Cne5zim8", jenis:"pribadi", patokan:true},
+  {id:"kantor",  nama:"🏢 Kantor Talitha", lat:-7.049421, lng:110.480807,
+   ket:"PT. Mitra Karya Analitika",
+   gmaps:"https://maps.app.goo.gl/Nh6eqiu4og6RjPiB7", jenis:"pribadi", patokan:true}
+];
+
+/* ================= STORAGE ================= */
+const K_LIST = 'pkm_listings_v1';
+const K_LM   = 'pkm_landmarks_v1';
+
+function muatData(key, seed){
+  try{
+    const raw = localStorage.getItem(key);
+    if(raw){ const d = JSON.parse(raw); if(Array.isArray(d)) return d; }
+  }catch(e){}
+  return JSON.parse(JSON.stringify(seed));
+}
+let listings  = muatData(K_LIST, SEED_LISTINGS);
+let landmarks = muatData(K_LM, SEED_LANDMARKS);
+
+function simpan(){
+  localStorage.setItem(K_LIST, JSON.stringify(listings));
+  localStorage.setItem(K_LM, JSON.stringify(landmarks));
+}
+
+function kelasDari(l){
+  if(l.tersewa) return 'abu';
+  if(l.harga <= 22) return 'hijau';
+  if(l.harga <= 30) return 'kuning';
+  return 'merah';
+}
+function hargaTxtDari(l){
+  return l.hargaTxt && l.hargaTxt.trim() ? l.hargaTxt : `Rp ${String(l.harga).replace('.',',')} jt/th`;
+}
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ================= PETA ================= */
+const map = L.map('map', {scrollWheelZoom:true});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const lgListings  = L.layerGroup().addTo(map);
+const lgLandmarks = L.layerGroup().addTo(map);
+const markerById = {};
+const landmarkById = {};
+
+function popupHtml(l){
+  const kelas = kelasDari(l);
+  let h = `<b class="pj">${esc(hargaTxtDari(l))}</b><br><b>${esc(l.nama)}</b><br>`;
+  if(l.spek)  h += `${esc(l.spek)}<br>`;
+  if(l.jarak) h += `<span style="color:#5b6470">${esc(l.jarak)}</span><br>`;
+  if(l.kontak)h += `Kontak: ${esc(l.kontak)}<br>`;
+  if(l.src)   h += `<a href="${esc(l.src)}" target="_blank" rel="noopener">Buka sumber → ${esc(l.srcNama||'link')}</a>`;
+  return h;
+}
+
+/* ================= RENDER LISTING ================= */
+const daftar = document.getElementById('daftar');
+
+function renderListings(){
+  lgListings.clearLayers();
+  for(const k in markerById) delete markerById[k];
+  daftar.innerHTML = '';
+  document.getElementById('judul-daftar').textContent = `${listings.length} listing terdata`;
+
+  listings.forEach(l=>{
+    const kelas = kelasDari(l);
+    const icon = L.divIcon({
+      className:'',
+      html:`<div class="badge-marker k-${kelas}">${esc(l.harga)} jt</div>`,
+      iconSize:null, iconAnchor:[22,12]
+    });
+    const m = L.marker([l.lat,l.lng],{icon, title:l.nama}).addTo(lgListings);
+    m.bindPopup(popupHtml(l), {maxWidth:280});
+    m.on('mouseover', ()=>m.openPopup());
+    m.on('click', ()=>{ m.openPopup(); pilihKartu(l.id); gambarRute(l); });
+    markerById[l.id]=m;
+
+    const c = document.createElement('div');
+    c.className = `card k-${kelas}`;
+    c.tabIndex = 0;
+    c.dataset.id = l.id;
+    c.innerHTML = `<div class="card-acts">
+        <button class="mini-btn" data-edit title="Edit">✎</button>
+        <button class="mini-btn" data-hapus title="Hapus">🗑</button>
+      </div>
+      <div class="harga">${esc(hargaTxtDari(l))}</div>
+      <div class="nama">${esc(l.nama)}</div>
+      <div class="spek">${esc(l.spek||'')}${l.spek&&l.jarak?'<br>':''}${esc(l.jarak||'')}</div>
+      <div class="rute-info" id="rute-info-${l.id}"></div>`;
+    const buka = ()=>{
+      map.flyTo([l.lat,l.lng], 15, {duration:.7});
+      markerById[l.id].openPopup();
+      pilihKartu(l.id);
+      gambarRute(l);
+    };
+    c.addEventListener('click', buka);
+    c.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();buka();} });
+    c.querySelector('[data-edit]').addEventListener('click', e=>{ e.stopPropagation(); bukaFormListing(l); });
+    c.querySelector('[data-hapus]').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(confirm(`Hapus listing "${l.nama}"?`)){
+        listings = listings.filter(x=>x.id!==l.id);
+        setelahUbahData();
+      }
+    });
+    daftar.appendChild(c);
+  });
+}
+
+/* ================= RENDER LANDMARK ================= */
+const daftarLm = document.getElementById('daftar-lm');
+const ruteBtns = document.getElementById('rute-btns');
+
+function renderLandmarks(){
+  lgLandmarks.clearLayers();
+  for(const k in landmarkById) delete landmarkById[k];
+  daftarLm.innerHTML = '';
+
+  landmarks.forEach(lm=>{
+    landmarkById[lm.id]=lm;
+    const cls = lm.jenis==='pribadi' ? 'pribadi-marker' : 'landmark-marker';
+    const icon = L.divIcon({className:'', html:`<div class="${cls}">${esc(lm.nama)}</div>`, iconSize:null, iconAnchor:[12,12]});
+    const m = L.marker([lm.lat,lm.lng],{icon, title:lm.nama}).addTo(lgLandmarks);
+    let pop = `<b class="pj">${esc(lm.nama)}</b>`;
+    if(lm.ket) pop += `<br>${esc(lm.ket)}`;
+    if(lm.gmaps) pop += `<br><a href="${esc(lm.gmaps)}" target="_blank" rel="noopener">Buka di Google Maps →</a>`;
+    m.bindPopup(pop, {maxWidth:260});
+    m.on('mouseover', ()=>m.openPopup());
+
+    const row = document.createElement('div');
+    row.className = `lm-row jenis-${lm.jenis==='pribadi'?'pribadi':'landmark'}`;
+    row.innerHTML = `<span class="lm-nama">${esc(lm.nama)}</span>
+      ${lm.patokan?'<span class="tag">patokan</span>':''}
+      <button class="mini-btn" data-edit title="Edit">✎</button>
+      <button class="mini-btn" data-hapus title="Hapus">🗑</button>`;
+    row.querySelector('.lm-nama').addEventListener('click', ()=>{
+      map.flyTo([lm.lat,lm.lng], 15, {duration:.7}); m.openPopup();
+    });
+    row.querySelector('[data-edit]').addEventListener('click', ()=>bukaFormLm(lm));
+    row.querySelector('[data-hapus]').addEventListener('click', ()=>{
+      if(confirm(`Hapus landmark "${lm.nama}"?`)){
+        landmarks = landmarks.filter(x=>x.id!==lm.id);
+        if(destAktif===lm.id) destAktif=null;
+        setelahUbahData();
+      }
+    });
+    daftarLm.appendChild(row);
+  });
+
+  /* bar rute: tombol dari landmark ber-flag patokan */
+  ruteBtns.innerHTML = '';
+  const btnOff = document.createElement('button');
+  btnOff.className = 'rute-btn'; btnOff.dataset.dest = '';
+  btnOff.textContent = 'Nonaktif';
+  btnOff.addEventListener('click', ()=>aktifkanDest(null));
+  ruteBtns.appendChild(btnOff);
+  landmarks.filter(lm=>lm.patokan).forEach(lm=>{
+    const b = document.createElement('button');
+    b.className = 'rute-btn'; b.dataset.dest = lm.id;
+    b.textContent = lm.nama;
+    b.addEventListener('click', ()=>aktifkanDest(lm.id));
+    ruteBtns.appendChild(b);
+  });
+  tandaiTombolAktif();
+}
+
+function tandaiTombolAktif(){
+  document.querySelectorAll('.rute-btn').forEach(b=>{
+    b.classList.toggle('aktif', (b.dataset.dest||null)===destAktif || (!destAktif && b.dataset.dest===''));
+  });
+}
+
+function pilihKartu(id){
+  document.querySelectorAll('.card').forEach(el=>{
+    el.classList.toggle('aktif', el.dataset.id==String(id));
+  });
+  const el = document.querySelector(`.card[data-id="${id}"]`);
+  if(el) el.scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+
+/* ================= RUTE & JARAK (OSRM) ================= */
+const OSRM = 'https://router.project-osrm.org';
+let destAktif = null;
+let garisRute = null;
+let cacheMatriks = {};
+const statusEl = document.getElementById('rute-status');
+
+function fmtJarak(meter){ return (meter/1000).toFixed(1).replace('.',',') + ' km'; }
+function fmtWaktu(detik){ return Math.round(detik/60) + ' mnt'; }
+
+function haversine(a,b){
+  const R=6371e3, rad=x=>x*Math.PI/180;
+  const dLat=rad(b.lat-a.lat), dLng=rad(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+
+async function muatMatriks(key){
+  if(cacheMatriks[key]) return cacheMatriks[key];
+  const d = landmarkById[key];
+  const coords = listings.map(l=>`${l.lng},${l.lat}`).join(';') + `;${d.lng},${d.lat}`;
+  const url = `${OSRM}/table/v1/driving/${coords}?sources=${listings.map((_,i)=>i).join(';')}&destinations=${listings.length}&annotations=distance,duration`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('OSRM table gagal');
+  const data = await res.json();
+  const hasil = listings.map((l,i)=>({
+    id:l.id, meter:data.distances[i][0], detik:data.durations[i][0], estimasi:false
+  }));
+  cacheMatriks[key]=hasil;
+  return hasil;
+}
+
+function tampilkanJarak(key, hasil){
+  const d = landmarkById[key];
+  if(!d) return;
+  hasil.forEach(h=>{
+    const el = document.getElementById(`rute-info-${h.id}`);
+    if(!el) return;
+    if(h.meter==null){ el.textContent = `🚗 rute ke ${d.nama} tidak ditemukan`; return; }
+    el.textContent = `🚗 ${fmtJarak(h.meter)} · ${fmtWaktu(h.detik)} ke ${d.nama}` + (h.estimasi?' (estimasi)':'');
+  });
+  const urut = [...hasil].sort((a,b)=>(a.meter??1e12)-(b.meter??1e12));
+  urut.forEach(h=>{
+    const c = document.querySelector(`.card[data-id="${h.id}"]`);
+    if(c) daftar.appendChild(c);
+  });
+}
+
+function bersihkanJarak(){
+  document.querySelectorAll('.rute-info').forEach(el=>el.textContent='');
+  if(garisRute){ map.removeLayer(garisRute); garisRute=null; }
+  listings.forEach(l=>{
+    const c = document.querySelector(`.card[data-id="${l.id}"]`);
+    if(c) daftar.appendChild(c);
+  });
+}
+
+async function aktifkanDest(key){
+  destAktif = key;
+  tandaiTombolAktif();
+  if(garisRute){ map.removeLayer(garisRute); garisRute=null; }
+  if(!key){ statusEl.textContent=''; bersihkanJarak(); return; }
+  statusEl.textContent = 'menghitung rute…';
+  try{
+    const hasil = await muatMatriks(key);
+    tampilkanJarak(key, hasil);
+    statusEl.textContent = 'klik listing untuk lihat garis rutenya · kartu diurutkan dari terdekat';
+  }catch(e){
+    const d = landmarkById[key];
+    const hasil = listings.map(l=>({id:l.id, meter:haversine(l,d)*1.4, detik:(haversine(l,d)*1.4)/(30/3.6), estimasi:true}));
+    tampilkanJarak(key, hasil);
+    statusEl.textContent = 'server rute tidak terjangkau — menampilkan estimasi (±40% di atas garis lurus)';
+  }
+}
+
+async function gambarRute(l){
+  if(!destAktif) return;
+  const d = landmarkById[destAktif];
+  if(!d) return;
+  if(garisRute){ map.removeLayer(garisRute); garisRute=null; }
+  try{
+    const url = `${OSRM}/route/v1/driving/${l.lng},${l.lat};${d.lng},${d.lat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('route gagal');
+    const data = await res.json();
+    const rute = data.routes && data.routes[0];
+    if(!rute) throw new Error('rute kosong');
+    const latlngs = rute.geometry.coordinates.map(c=>[c[1],c[0]]);
+    garisRute = L.polyline(latlngs, {color:'#6b3fa0', weight:4, opacity:.85}).addTo(map);
+    garisRute.bindTooltip(`${l.nama} → ${d.nama}: ${fmtJarak(rute.distance)} · ${fmtWaktu(rute.duration)}`, {sticky:true});
+    map.fitBounds(garisRute.getBounds(), {padding:[40,40]});
+  }catch(e){
+    const meter = haversine(l, d)*1.4;
+    garisRute = L.polyline([[l.lat,l.lng],[d.lat,d.lng]],
+      {color:'#6b3fa0', weight:3, opacity:.7, dashArray:'6 8'}).addTo(map);
+    garisRute.bindTooltip(`${l.nama} → ${d.nama}: ± ${fmtJarak(meter)} (estimasi — server rute tidak terjangkau)`, {sticky:true});
+    map.fitBounds(garisRute.getBounds(), {padding:[40,40]});
+  }
+}
+
+/* ================= CRUD: FORM & MODAL ================= */
+const modalListing = document.getElementById('modal-listing');
+const formListing  = document.getElementById('form-listing');
+const modalLm = document.getElementById('modal-lm');
+const formLm  = document.getElementById('form-lm');
+const pickBanner = document.getElementById('pick-banner');
+let editListingId = null;   // null = tambah baru
+let editLmId = null;
+let pickState = null;       // {form, modal} saat mode pilih titik aktif
+
+function bukaFormListing(l){
+  editListingId = l ? l.id : null;
+  document.getElementById('judul-form-listing').textContent = l ? 'Edit Listing' : 'Tambah Listing';
+  formListing.reset();
+  if(l){
+    formListing.nama.value = l.nama;
+    formListing.harga.value = l.harga;
+    formListing.hargaTxt.value = l.hargaTxt||'';
+    formListing.tersewa.checked = !!l.tersewa;
+    formListing.lat.value = l.lat;
+    formListing.lng.value = l.lng;
+    formListing.spek.value = l.spek||'';
+    formListing.jarak.value = l.jarak||'';
+    formListing.kontak.value = l.kontak||'';
+    formListing.src.value = l.src||'';
+    formListing.srcNama.value = l.srcNama||'';
+  }
+  modalListing.hidden = false;
+}
+
+function bukaFormLm(lm){
+  editLmId = lm ? lm.id : null;
+  document.getElementById('judul-form-lm').textContent = lm ? 'Edit Landmark' : 'Tambah Landmark';
+  formLm.reset();
+  if(lm){
+    formLm.nama.value = lm.nama;
+    formLm.lat.value = lm.lat;
+    formLm.lng.value = lm.lng;
+    formLm.ket.value = lm.ket||'';
+    formLm.gmaps.value = lm.gmaps||'';
+    formLm.jenis.value = lm.jenis||'landmark';
+    formLm.patokan.checked = !!lm.patokan;
+  }else{
+    formLm.patokan.checked = true;
+  }
+  modalLm.hidden = false;
+}
+
+formListing.addEventListener('submit', e=>{
+  e.preventDefault();
+  const f = formListing;
+  const data = {
+    id: editListingId ?? Date.now(),
+    nama: f.nama.value.trim(),
+    harga: parseFloat(f.harga.value),
+    hargaTxt: f.hargaTxt.value.trim(),
+    tersewa: f.tersewa.checked,
+    lat: parseFloat(f.lat.value),
+    lng: parseFloat(f.lng.value),
+    spek: f.spek.value.trim(),
+    jarak: f.jarak.value.trim(),
+    kontak: f.kontak.value.trim(),
+    src: f.src.value.trim(),
+    srcNama: f.srcNama.value.trim()
+  };
+  if(editListingId!=null){
+    listings = listings.map(x=>x.id===editListingId ? data : x);
+  }else{
+    listings.push(data);
+  }
+  modalListing.hidden = true;
+  setelahUbahData();
+  map.flyTo([data.lat,data.lng], 15, {duration:.7});
+});
+
+formLm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const f = formLm;
+  const data = {
+    id: editLmId ?? ('lm-'+Date.now()),
+    nama: f.nama.value.trim(),
+    lat: parseFloat(f.lat.value),
+    lng: parseFloat(f.lng.value),
+    ket: f.ket.value.trim(),
+    gmaps: f.gmaps.value.trim(),
+    jenis: f.jenis.value,
+    patokan: f.patokan.checked
+  };
+  if(editLmId!=null){
+    landmarks = landmarks.map(x=>x.id===editLmId ? data : x);
+    if(destAktif===editLmId && !data.patokan) destAktif=null;
+  }else{
+    landmarks.push(data);
+  }
+  modalLm.hidden = true;
+  setelahUbahData();
+  map.flyTo([data.lat,data.lng], 15, {duration:.7});
+});
+
+/* tombol batal & klik latar menutup modal */
+[[modalListing,formListing],[modalLm,formLm]].forEach(([mdl,frm])=>{
+  frm.querySelector('[data-batal]').addEventListener('click', ()=>{ mdl.hidden = true; });
+  mdl.addEventListener('click', e=>{ if(e.target===mdl) mdl.hidden = true; });
+});
+
+/* ===== pilih titik di peta ===== */
+function mulaiPick(mdl, frm){
+  pickState = {mdl, frm};
+  mdl.hidden = true;
+  pickBanner.hidden = false;
+  map.getContainer().style.cursor = 'crosshair';
+  map.once('click', onPick);
+}
+function onPick(e){
+  if(!pickState) return;
+  pickState.frm.lat.value = e.latlng.lat.toFixed(6);
+  pickState.frm.lng.value = e.latlng.lng.toFixed(6);
+  selesaiPick(true);
+}
+function selesaiPick(buka){
+  pickBanner.hidden = true;
+  map.getContainer().style.cursor = '';
+  map.off('click', onPick);
+  if(buka && pickState) pickState.mdl.hidden = false;
+  pickState = null;
+}
+formListing.querySelector('[data-pick]').addEventListener('click', ()=>mulaiPick(modalListing, formListing));
+formLm.querySelector('[data-pick]').addEventListener('click', ()=>mulaiPick(modalLm, formLm));
+document.getElementById('pick-batal').addEventListener('click', ()=>{
+  const st = pickState; selesaiPick(false);
+  if(st) st.mdl.hidden = false;
+});
+
+/* ===== tombol toolbar ===== */
+document.getElementById('btn-tambah-listing').addEventListener('click', ()=>bukaFormListing(null));
+document.getElementById('btn-tambah-lm').addEventListener('click', ()=>bukaFormLm(null));
+document.getElementById('btn-reset').addEventListener('click', ()=>{
+  if(confirm('Kembalikan semua listing & landmark ke data bawaan? Perubahanmu akan hilang.')){
+    localStorage.removeItem(K_LIST);
+    localStorage.removeItem(K_LM);
+    listings  = JSON.parse(JSON.stringify(SEED_LISTINGS));
+    landmarks = JSON.parse(JSON.stringify(SEED_LANDMARKS));
+    destAktif = null;
+    setelahUbahData();
+  }
+});
+
+/* ================= REFRESH SETELAH PERUBAHAN ================= */
+function setelahUbahData(){
+  simpan();
+  cacheMatriks = {};               // jarak perlu dihitung ulang
+  if(garisRute){ map.removeLayer(garisRute); garisRute=null; }
+  renderListings();
+  renderLandmarks();
+  if(destAktif && landmarkById[destAktif] && landmarkById[destAktif].patokan){
+    aktifkanDest(destAktif);       // hitung ulang jarak otomatis
+  }else{
+    destAktif = null;
+    statusEl.textContent = '';
+    tandaiTombolAktif();
+  }
+}
+
+/* ================= INIT ================= */
+renderListings();
+renderLandmarks();
+const semua = [
+  ...listings.map(l=>[l.lat,l.lng]),
+  ...landmarks.map(lm=>[lm.lat,lm.lng])
+];
+if(semua.length) map.fitBounds(semua,{padding:[36,36]});
+else map.setView([-7.03,110.47], 13);
+</script>
+</body>
+</html>
